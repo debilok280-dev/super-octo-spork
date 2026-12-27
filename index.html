@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Цветок для тебя</title>
+<meta name="claude:search" content="Анимированная открытка: розовый 3D-цветок из букв распускается над окном с кодом и рассыпается на частицы.">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+html,body{height:100%;margin:0;background:#000;color:#eee;font:16px system-ui,sans-serif}
+body{display:flex;flex-direction:column;overflow:hidden}
+#show{display:flex;flex:1;min-height:0;flex-direction:column}
+canvas{flex:1;min-height:0;width:100%;cursor:pointer}
+pre{height:118px;margin:0 10px 10px;padding:10px 14px;overflow:hidden;background:#15161c;border:1px solid #2b2d36;border-radius:12px;font:11px/1.6 ui-monospace,Menlo,monospace;color:#9fb4d8}
+pre::before{content:"● ● ●   bloom.js";display:block;color:#666a78;margin-bottom:4px}
+</style>
+</head>
+<body>
+<div id="show"><canvas aria-label="Распускающийся цветок из букв"></canvas><pre id="code"></pre></div>
+<script>
+const tg=window.Telegram?.WebApp;
+tg?.ready();tg?.expand();tg?.setHeaderColor?.('#000000');tg?.setBackgroundColor?.('#000000');tg?.disableVerticalSwipes?.();
+const cv=document.querySelector('canvas'),g=cv.getContext('2d'),WORD='длятебя';
+const LAYERS=[[6,1],[6,.8],[5,.6],[4,.42],[3,.27]];
+let pts=[],start=0,W,H;
+function size(){const d=Math.min(devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0)}
+const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+function petal(l,i,u,v,bloom){
+  const [n,len]=LAYERS[l];
+  const phi=i/n*6.283+l*.7;
+  const tilt=1.45+(0.18+l*.24-1.45)*bloom;
+  const a=tilt+u*u*(.35+l*.12);
+  const wide=len*.62*Math.pow(Math.sin(Math.PI*Math.min(u*.82+.08,1)),.7);
+  const r=len*u*Math.cos(a)+.04, s=v*wide;
+  const y=len*u*Math.sin(a)+v*v*.16*len+l*.03;
+  return [r*Math.cos(phi)-s*Math.sin(phi), y, r*Math.sin(phi)+s*Math.cos(phi)];
+}
+function frame(now){
+  requestAnimationFrame(frame);
+  if(!start)return;
+  const t=(now-start)/1000%15, bloom=ease((t-.5)/5), gone=ease((t-11)/3);
+  g.clearRect(0,0,W,H);
+  const scale=Math.min(W,H)*.43, step=Math.max(6,scale/27), yaw=t*.18;
+  const tip=1.02, buf=new Map();
+  for(let l=0;l<LAYERS.length;l++)for(let i=0;i<LAYERS[l][0];i++)
+  for(let a=1;a<=26;a++)for(let b=-12;b<=12;b++){
+    const u=a/26,v=b/12;
+    const [x,y,z]=petal(l,i,u,v,bloom);
+    const X=x*Math.cos(yaw)-z*Math.sin(yaw), Z=x*Math.sin(yaw)+z*Math.cos(yaw);
+    const Y=y*Math.sin(tip)-Z*Math.cos(tip), D=Z*Math.sin(tip)+y*Math.cos(tip);
+    const cx=Math.round(X*scale/step), cy=Math.round((-Y+.2)*scale/step);
+    const key=cx+','+cy, old=buf.get(key);
+    if(old&&old.d>=D)continue;
+    const edge=Math.max(Math.abs(v),u*u);
+    const light=.22+.5*edge*edge+.2*Math.max(0,-x*.6+z*.3+y*.5)+(i%2)*.08;
+    buf.set(key,{cx,cy,d:D,light:Math.min(1,light)});
+  }
+  g.font=`bold ${step*1.25}px ui-monospace,monospace`;
+  g.textAlign='center';g.textBaseline='middle';
+  let k=0;
+  for(const p of buf.values()){
+    const seed=Math.sin(p.cx*12.9+p.cy*78.2)*43758.5, rnd=seed-Math.floor(seed);
+    let x=W/2+p.cx*step, y=H/2+p.cy*step;
+    x+=gone*(rnd-.5)*W*.9; y+=gone*(Math.sin(rnd*40)*H*.3-60*rnd);
+    const L=p.light;
+    g.globalAlpha=(1-gone)*ease(t/1.2);
+    g.fillStyle=L>.74?`hsl(330 80% ${70+L*25}%)`:`hsl(330 85% ${12+L*52}%)`;
+    const n=WORD.length;
+    g.fillText(WORD[((p.cx+p.cy*3)%n+n)%n],x,y);
+    k++;
+  }
+  g.globalAlpha=(1-gone)*bloom;
+  g.fillStyle='#ffd76a';
+  g.fillText('✦',W/2,H/2+.2*scale-step*2);
+}
+size();start=performance.now();
+const lines=petal.toString().split('\n').concat(frame.toString().split('\n'));
+let i=0;const box=document.getElementById('code');
+setInterval(()=>{box.textContent=[0,1,2,3].map(j=>lines[(i+j)%lines.length]).join('\n');i++},400);
+cv.onclick=()=>{tg?.HapticFeedback?.impactOccurred('medium');start=performance.now()};
+addEventListener('resize',()=>{if(start)size()});
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
